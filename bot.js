@@ -17,8 +17,7 @@ const bot = new Client({
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.GuildVoiceStates,
         GatewayIntentBits.GuildEmojisAndStickers,
-        GatewayIntentBits.DirectMessages,
-    ],
+        GatewayIntentBits.DirectMessages],
 });
 
 bot.once("clientReady", () => {
