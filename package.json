@@ -1,14 +1,12 @@
 {
   "name": "bot_45tp",
-  "description": "example",
-  "version": "0.0.5",
+  "description": "Discord-бот группы 45 ТП",
+  "version": "0.1.0",
   "main": "bot.js",
   "engines": {
-    "node": "14.15.x",
-    "npm": "*"
+    "node": ">=22.22.2"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node bot.js"
   },
   "repository": {
@@ -17,14 +15,12 @@
   },
   "author": "F21",
   "dependencies": {
-    "@discordjs/opus": "^0.3.3",
-    "discord.js": "^12.4.1",
-    "ffmpeg-static": "^4.2.7",
-    "googleapis": "^63.0.0",
-    "request": "2.81.0",
-    "soundcloud-audio": "^1.4.0",
-    "weather-js": "^2.0.0",
-    "ytdl-core": "^4.0.3"
+    "@discordjs/opus": "^0.11.0",
+    "@discordjs/voice": "^0.19.2",
+    "@distube/ytdl-core": "^5.2.3",
+    "discord.js": "^14.28.1",
+    "ffmpeg-static": "^5.3.0",
+    "googleapis": "^191.0.0"
   },
   "bugs": {
     "url": "https://github.com/farti22/bot_45tp/issues"

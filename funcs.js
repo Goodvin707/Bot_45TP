@@ -44,8 +44,8 @@ formatPair = function( text ) {
     return text;
 }
 
-sendImg = function (mess, img){
-    mess.channel.send('', { files: [img] }); //"https://i.imgur.com/orwEbmb.jpg"
+sendImg = function (mess, img) {
+    mess.channel.send({ files: [img] });
 }
 
 function getRandomInt(min, max) {

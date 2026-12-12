@@ -1,21 +1,25 @@
-//const config = require('./config.json');
-const Discord = require('discord.js');
-//const fs = require('fs');
-const {google} = require('googleapis');
-//const bot = new Discord.Client();
-const {tls} = require("./funcs.js");
-const weather = require('weather-js');
-//function sayVoiceJJ(bot, mess, args) { TODO offed
-//}
+const { EmbedBuilder } = require('discord.js');
+const { google } = require('googleapis');
+const { tls } = require("./funcs.js");
+
 google.options({
-    timeout: 1000,
+    timeout: 10000,
     auth: process.env.GOOGLE_API_KEY,
     params: {
         quotaUser: 'artur.maza22@gmail.com'
     }
 });
 
+function sheetCell(rows, i, j) {
+    if (i < 0 || !rows[i] || rows[i][j] == null) return '';
+    return String(rows[i][j]);
+}
+
 function sheetSchedule(bot, mess) {
+    if (!process.env.GOOGLE_API_KEY) {
+        mess.channel.send('Нет GOOGLE_API_KEY');
+        return;
+    }
     const sheets = google.sheets({
         version: 'v4',
         auth: process.env.GOOGLE_API_KEY
@@ -26,70 +30,79 @@ function sheetSchedule(bot, mess) {
             range: 'main_list!A1:AP37',
         }, (err, res) => {
             if (err) return console.log("The API returned an error: " + err);
-            for(let i = 0; i < 32; i++){ // 36
-                for(let j = 0; j < 32; j++){ // res[0].length
-                   console.log(i + '|' + j + '|' + res.data.values[i][j]);
-                    if(res.data.values[i][j] === '*45*'){ //name
+            const rows = res.data.values || [];
+            for(let i = 0; i < 32; i++){
+                for(let j = 0; j < 32; j++){
+                   console.log(i + '|' + j + '|' + sheetCell(rows, i, j));
+                    if(sheetCell(rows, i, j) === '*45*'){
                         tls.test();
+                        const day = sheetCell(rows, i - 1, 0).replace('День - ', '');
                         mess.channel.send(
-                            `${res.data.values[i-1][0].replace('День - ','')}\n` +
+                            `${day}\n` +
                             `**-- 1 Пара --** \n `+
-                            `${ tls.formatPair(res.data.values[i+2][j]) }\n` +
+                            `${ tls.formatPair(sheetCell(rows, i + 2, j)) }\n` +
                             `**-- 2 Пара --**\n` +
-                            `${ tls.formatPair(res.data.values[i+3][j])}\n` +
+                            `${ tls.formatPair(sheetCell(rows, i + 3, j))}\n` +
                             `**-- 3 Пара --**\n` +
-                            `${ tls.formatPair(res.data.values[i+4][j]) }\n`+
+                            `${ tls.formatPair(sheetCell(rows, i + 4, j)) }\n`+
                             `**-- 4 Пара --**\n`+
-                            `${ tls.formatPair(res.data.values[i+5][j]) }\n`
+                            `${ tls.formatPair(sheetCell(rows, i + 5, j)) }\n`
                         );
                         return;
                     }
                 }
             }
+            mess.channel.send('В таблице нет метки *45*.');
         }
     );
 }
 
-function getCurrDate( offday = 0){
-    const date = new Date()
-    let currDay = date.getDate() + offday ;
-    let currMonth = date.getMonth()+1;
-    if (currDay <= 9){
-        currDay = "0" + (currDay);
-    }
-    if (currMonth <= 9){
-        currMonth = "0" + currMonth;
-    }
-    return ( currDay + "." + currMonth )
+function getCurrDate(offday = 0) {
+    const date = new Date(Date.now() + offday * 24 * 60 * 60 * 1000);
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Minsk',
+        day: '2-digit',
+        month: '2-digit',
+    }).formatToParts(date);
+    const day = parts.find((part) => part.type === 'day').value;
+    const month = parts.find((part) => part.type === 'month').value;
+    return day + '.' + month;
 }
 
-function findHoliday(mess, Date, time, text, res ){
-    let daySushko = tls.getRandomInt(1,8);
+function findHoliday(mess, date, time, text, res) {
+    let daySushko = tls.getRandomInt(1, 8);
 
-    if ( daySushko === 5 ) {
-        mess.channel.send(`[${Date}] `+ time +` День АЛЕКСЕЯ СУШКО. `+ text +` 🎉 `, {
-            files: ["https://i.imgur.com/orwEbmb.jpg"]});
+    if (daySushko === 5) {
+        mess.channel.send({
+            content: `[${date}] ${time} День АЛЕКСЕЯ СУШКО. ${text} 🎉`,
+            files: ["https://i.imgur.com/orwEbmb.jpg"],
+        });
         return;
     }
 
-    for (let i = 0; i < 366; i++) {
-        console.log(i + '|' + res.data.values[i][0] + '|' + res.data.values[i][1]);
-        if (res.data.values[i][0] === Date) {
-            // find amount holidays in day
-            let j = 0;
-            while( res.data.values[i][++j] !== "_" ) {}
-            let selectedDay = res.data.values[i][tls.getRandomInt(1,j-1)]
-            mess.channel.send(`[${Date}] `+ time +` ${selectedDay}. `+ text +` 🎉 `);
-            return;
-        }
+    const rows = res.data.values || [];
+    for (let i = 0; i < rows.length && i < 366; i++) {
+        const row = rows[i];
+        if (!row || row[0] !== date) continue;
+        let j = 1;
+        while (j < row.length && row[j] !== "_") j++;
+        if (j <= 1) return;
+        const selectedDay = row[tls.getRandomInt(1, j - 1)];
+        mess.channel.send(`[${date}] ${time} ${selectedDay}. ${text} 🎉`);
+        return;
     }
 }
 function specialDate(bot, mess, args) {
+    if (!process.env.GOOGLE_API_KEY) {
+        mess.channel.send('Нет GOOGLE_API_KEY');
+        return;
+    }
     const sheets = google.sheets({
         version: 'v4',
         auth: process.env.GOOGLE_API_KEY
     });
-    console.log("ARG = " + args[1]);
+    const arg = args[1] || '';
+    console.log("ARG = " + arg);
 
     sheets.spreadsheets.values.get({
             spreadsheetId: '1qSQcT_qluUa9QxTfhsDIMJ-nuJuG_HGCFR02vz5ddWU',
@@ -98,19 +111,19 @@ function specialDate(bot, mess, args) {
             if (err) return console.log("The API returned an error: " + err);
             let Date = getCurrDate();
 
-            if (args[1].toLowerCase() === "завтра"){
+            if (arg.toLowerCase() === "завтра"){
                 Date = getCurrDate(1);
                 findHoliday(mess,Date,"Завтра", "С наступающим!", res);
             }
-            else if (args[1].toLowerCase() === "вчера"){
+            else if (arg.toLowerCase() === "вчера"){
                 Date = getCurrDate(-1)
                 findHoliday(mess,Date,"Вчера","С прошедшим!", res);
             }
-            else if (args[1] === ''){
+            else if (arg === ''){
                 findHoliday(mess,Date,"Сегодня","С праздником!", res);
             }
             else {
-                findHoliday(mess,args[1],"","", res);
+                findHoliday(mess,arg,"","", res);
             }
         }
     );
@@ -122,13 +135,14 @@ function randOn(bot, mess) {
     ];
     let randEmojiName = emoji_name[Math.floor(Math.random() * (emoji_name.length))];
     const randEmoji = bot.emojis.cache.get(randEmojiName);
-    mess.channel.send( `${randEmoji}` )
+    if (!randEmoji) return mess.channel.send('Эмодзи не нашёл.');
+    mess.channel.send(`${randEmoji}`);
 }
 
 function say(bot, mess) {
-    // Разговорная функция //
     let botMessage = mess.content.split(' ').slice(1).join(' ');
-    mess.channel.send(botMessage).then( mess.channel.send(mess.author) );
+    if (botMessage) mess.channel.send(botMessage);
+    mess.channel.send(`${mess.author}`);
 }
 
 
@@ -179,6 +193,7 @@ const classmates = [
 ];
 
 function sendStudPhoto(bot, mess, args) {
+    if (!args[1]) return;
     let img;
     let len = args[1].length - 1;
     for (let stud in classmates) {
@@ -195,43 +210,52 @@ function sendStudPhoto(bot, mess, args) {
     }
 }
 
-sendWeather = function (bot, mess) {
+function skyText(code) {
+    if (code === 0) return 'Ясно';
+    if (code <= 3) return 'Облачно';
+    if (code === 45 || code === 48) return 'Туман';
+    if (code >= 51 && code <= 57) return 'Морось';
+    if (code >= 61 && code <= 67) return 'Дождь';
+    if (code >= 71 && code <= 77) return 'Снег';
+    if (code >= 80 && code <= 82) return 'Ливень';
+    if (code === 85 || code === 86) return 'Снегопад';
+    if (code >= 95) return 'Гроза';
+    return 'Код ' + code;
+}
 
-    weather.find( { search: '220000' , degreeType: 'C'}, function ( err, result ) {
-      if (err) console.log(err);
-      let dataWeather = result[0];
-      let currentWeather = dataWeather.current;
-      const weatherEmbed = new Discord.MessageEmbed()
-            .setColor('#0099ff')
+async function sendWeather(bot, mess) {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=53.900345&longitude=27.561417&current=temperature_2m,weather_code&timezone=Europe%2FMinsk';
+    try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Open-Meteo ' + response.status);
+        const data = await response.json();
+        const current = data.current;
+        const weatherEmbed = new EmbedBuilder()
+            .setColor(0x0099ff)
             .setTitle('Погода')
-            //.setThumbnail('https://i.imgur.com/ZCCeCeb.jpg')
             .addFields(
-                { name: 'Статус', value: `${currentWeather.skytext}` },
-                { name: 'Температура', value: `${currentWeather.temperature}°C`, inline: true },
-            )
-           // .addField('Inline field title', 'Some value here', true);
-        //.setFooter('Some footer text here', 'https://i.imgur.com/wSTFkRM.png');
-
-        mess.channel.send(weatherEmbed);
-
-    })
-
+                { name: 'Статус', value: skyText(current.weather_code) },
+                { name: 'Температура', value: `${current.temperature_2m}°C`, inline: true },
+            );
+        await mess.channel.send({ embeds: [weatherEmbed] });
+    } catch (err) {
+        console.log(err);
+        mess.channel.send('Погоду не достал.');
+    }
 }
 
 function help(bot, mess){
-    const helpEmbed = new Discord.MessageEmbed()
-        .setAuthor('ТЛС', 'https://i.imgur.com/Q8ur5BJ.jpg')
-        .setColor('#b2cf5f')
+    const helpEmbed = new EmbedBuilder()
+        .setAuthor({ name: 'ТЛС', iconURL: 'https://i.imgur.com/Q8ur5BJ.jpg' })
+        .setColor(0xb2cf5f)
         .setTitle('Команды ТЛС')
-        //.setThumbnail('https://i.imgur.com/ZCCeCeb.jpg')
         .addFields(
-            { name: 'Общие команды', value: `В разработке` },
-            { name: 'Звуковые команды', value: `В разработке` },
+            { name: 'Общие команды', value: 'В разработке' },
+            { name: 'Звуковые команды', value: 'В разработке' },
         )
-    // .addField('Inline field title', 'Some value here', true);
-    .setFooter('Some footer text here', 'https://i.imgur.com/wSTFkRM.png');
+        .setFooter({ text: 'Some footer text here', iconURL: 'https://i.imgur.com/wSTFkRM.png' });
 
-    mess.channel.send(helpEmbed);
+    mess.channel.send({ embeds: [helpEmbed] });
 }
 // Список комманд //
 const comms_list = [
@@ -293,3 +317,4 @@ const comms_list = [
 ];
 
 module.exports.comms = comms_list;
+module.exports.getCurrDate = getCurrDate;
